@@ -1,0 +1,62 @@
+{% extends "darts/base.html" %}
+{% block content %}
+<div class="container mt-4">
+    <form action="/Match/New" method="POST">
+        {% csrf_token %}
+        <label for="match_type">Typ/Regel</label>
+        <select id="match_type" name="match_type">
+            {% for match_type in match_types %}
+            <option value="{{ match_type.0 }}">{{ match_type.1 }}</option>
+            {% endfor %}
+        </select>
+        <br>
+        <label for="num_sets">Best of N Sets</label>
+        <input type="number" id="num_sets" name="num_sets" min=1 value=1>
+        <br>
+        <label for="num_legs">Best of N Legs</label>
+        <input type="number" id="num_legs" name="num_legs" min=1 value=1>
+        <br>
+        <label for="players_list">Players</label>
+        <select name="players" id="players" hidden multiple>
+            {% for user in active_users %}
+                <option value="{{ user.0 }}">{{ user.1 }}</option>
+            {% endfor %}
+        </select>
+        <ul id="players_list" class="list-group">
+            <li class="list-group-item" data-name="selector">
+                <select name="single_player" id="single_player" onchange="addSelectionToList()">
+                    <option selected="selected">---</option>
+                    {% for user in active_users %}
+                        <option value="{{ user.0 }}">{{ user.1 }}</option>
+                    {% endfor %}
+                </select>
+            </li>
+        </ul>
+        <input type="submit" value="Submit" class="btn btn-primary">
+    </form>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+    function addSelectionToList() {
+        const select_element = document.getElementById("single_player");
+        const player_list = document.getElementById("players");
+        const ul = document.getElementById("players_list");
+        const li = document.createElement('li');
+        const selector = ul.querySelector('[data-name="selector"]');
+        li.className = 'list-group-item';
+        li.draggable = true;
+        let selected_value = select_element.value;
+        select_element.options[select_element.selectedIndex].remove();
+
+        for (let player of player_list.options) {
+            if (player.value === selected_value) {
+                player.selected = true;
+                li.textContent = player.text;
+                break;
+            }
+        }
+        ul.insertBefore(li, selector)
+    }
+</script>
+{% endblock %}
