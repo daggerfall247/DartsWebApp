@@ -4,5 +4,68 @@
     <h1 class="text-center">Current Match: {{ match }}</h1>
     <h2>Current Set: {{ set.index }}</h2>
     <h2>Current Leg: {{ leg.index }}</h2>
+    <form action="/Match/{{ match.id }}" method="POST" id="form-score" name="form-score">
+        {% csrf_token %}
+        <label for="score">Score</label>
+        <input id="score" name="score" type="number" min=0 max=180><br>
+        <input type="submit" value="Submit" class="btn btn-primary">
+    </form>
+    <ul id="scores">
+
+    </ul>
 </div>
+{% endblock %}
+{% block extra_js %}
+{{ match.id|json_script:"match_id" }}
+<script>
+let leg_data = null;
+const scores = document.getElementById("scores");
+const match_id = JSON.parse(document.getElementById("match_id").textContent);
+const webSocket = new WebSocket(
+    'ws://'
+    + window.location.host
+    + '/ws/Match/'
+    + match_id
+    + '/'
+);
+
+webSocket.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+    if (data.hasOwnProperty('cached_data')) {
+        // initial message from cache
+        data.cached_data.throws.forEach((t) => {
+            const li = document.createElement("li");
+            li.textContent = t.score;
+            scores.appendChild(li);
+        });
+        leg_data = data.cached_data;
+    }
+    else if (data.hasOwnProperty("throw_data")) {
+        const li = document.createElement("li");
+        li.textContent = data.throw_data.score;
+        scores.appendChild(li);
+        leg_data.throws.push(data.throw_data)
+    }
+};
+
+webSocket.onclose = function(e) {
+    console.error('Chat socket closed unexpectedly');
+};
+
+const form = document.getElementById("form-score");
+async function handleSubmit(event) {
+    event.preventDefault();
+    const data = new FormData(event.target);
+    await fetch(event.target.action, {
+        method: form.method,
+        body: data,
+        headers: {
+            'Accept': 'application/json'
+        }
+    });
+    form.reset()
+}
+form.addEventListener("submit", handleSubmit)
+
+</script>
 {% endblock %}

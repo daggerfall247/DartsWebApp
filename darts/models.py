@@ -4,9 +4,12 @@ import uuid
 #from django.db.models import Q
 #from django.utils.translation import gettext_lazy as _
 
+from django.core.cache import cache
+
 from profiles.models import User
 from .choices import *
-from .managers import MatchManager
+from .managers import MatchManager, SetManager, LegManager, ThrowManager
+from .replay import MatchCache
 
 
 class Match(models.Model):
@@ -47,10 +50,11 @@ class Match(models.Model):
 
         _set.add_leg()
 
-
     def add_player(self, player_id):
         order = MatchUser.objects.filter(match_id=self.id).count()
         MatchUser(match_id=self.id, player_id=player_id, order=order).save()
+
+
 
 class MatchUser(models.Model):
     pk = models.CompositePrimaryKey("match_id", "player_id")
@@ -101,12 +105,16 @@ class Set(models.Model):
         index = Leg.objects.filter(set_id=self.id, match_id=self.match_id).count()
         leg = Leg(match_id=self.match_id, set_id=self.id, index=index)
         leg.save()
+        MatchCache.delete(self.match_id)
+        MatchCache.set(self.match_id, leg.get_initial_cache_data())
         for player in self.players.all():
             leg.add_player(player.id)
 
     def add_player(self, player_id):
         order = SetUser.objects.filter(set_id=self.id).count()
         SetUser(set_id=self.id, player_id=player_id, order=order).save()
+
+    objects = SetManager()
 
     class Meta:
         constraints = [
@@ -165,12 +173,24 @@ class Leg(models.Model):
         related_name="legs",
     )
 
+    objects = LegManager()
+
     def add_throw(self):
         pass
 
     def add_player(self, player_id):
         order = LegUser.objects.filter(leg_id=self.id).count()
         LegUser(leg_id=self.id, player_id=player_id, order=order).save()
+
+    def get_initial_cache_data(self):
+        result = dict()
+        #result["match_id"] = self.match_id
+        #result["set_id"] = self.set_id
+        #result["leg_id"] = self.id
+        result["set_index"] = self.set.index
+        result["leg_index"] = self.index
+        result["throws"] = list()
+        return result
 
     class Meta:
         constraints = [
@@ -204,13 +224,16 @@ class LegUser(models.Model):
         ]
 
 class Throw(models.Model):
+    @classmethod
+    def get_index(cls, leg):
+        return Throw.objects.filter(match_id=leg.match_id, set_id=leg.set_id, leg_id=leg.id).count()
+
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
     )
     index = models.PositiveSmallIntegerField(
         blank=False,
-        default=0,
     )
     score = models.PositiveSmallIntegerField(
         blank=True,
@@ -255,6 +278,21 @@ class Throw(models.Model):
         models.DO_NOTHING,
         related_name="throws",
     )
+
+    objects = ThrowManager()
+
+    def update_cache(self):
+        cache_data = MatchCache.get(self.match_id)
+        cache_data["throws"].append(self.get_cache_data())
+        MatchCache.set(self.match_id, cache_data)
+
+    def get_cache_data(self):
+        result = dict()
+        #result["id"] = self.id
+        result["index"] = self.index
+        result["score"] = self.score
+        result["player_id"] = str(self.player.id)
+        return result
 
     class Meta:
         constraints = [

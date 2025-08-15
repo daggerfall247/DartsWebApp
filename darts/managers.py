@@ -14,3 +14,15 @@ class MatchManager(Manager):
 
         match.add_set()
         return match
+
+class SetManager(Manager):
+    pass
+
+class LegManager(Manager):
+    pass
+
+class ThrowManager(Manager):
+    def create(self, **kwargs):
+        throw = super().create(**kwargs)
+        throw.update_cache()
+        return throw
