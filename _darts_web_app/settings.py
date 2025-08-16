@@ -24,13 +24,11 @@ SECRET_KEY = os.environ.get("DJANGO_DARTS_SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 
-PRODUCTION = False
+DEBUG = True
 
-DEBUG = not PRODUCTION
+ALLOWED_HOSTS = []
 
-ALLOWED_HOSTS = ['www.dartsliga-bss.de']
-
-CSRF_COOKIE_SECURE = PRODUCTION
+CSRF_COOKIE_SECURE = False
 
 # Application definition
 
