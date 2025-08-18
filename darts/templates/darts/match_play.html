@@ -22,7 +22,7 @@ let leg_data = null;
 const scores = document.getElementById("scores");
 const match_id = JSON.parse(document.getElementById("match_id").textContent);
 const webSocket = new WebSocket(
-    'ws://'
+    'wss://'
     + window.location.host
     + '/ws/Match/'
     + match_id
