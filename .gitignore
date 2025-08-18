@@ -2,3 +2,8 @@
 .vscode
 .idea
 .pgpass.conf
+
+staticfiles
+
+*.pyc
+*.pyo
