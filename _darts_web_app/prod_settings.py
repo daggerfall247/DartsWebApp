@@ -29,7 +29,7 @@ DEBUG = False
 ALLOWED_HOSTS = ['www.dartsbuddy.de', 'dartsbuddy.de', '127.0.0.1', '159.69.202.59']
 
 CSRF_COOKIE_DOMAIN = 'dartsbuddy.de'
-CSRF_TRUSTED_ORIGINS = ['http://dartsbuddy.de', 'http://www.dartsbuddy.de']
+CSRF_TRUSTED_ORIGINS = ['https://dartsbuddy.de', 'https://www.dartsbuddy.de']
 CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
 
