@@ -30,8 +30,8 @@ ALLOWED_HOSTS = ['www.dartsbuddy.de', 'dartsbuddy.de', '127.0.0.1', '159.69.202.
 
 CSRF_COOKIE_DOMAIN = 'dartsbuddy.de'
 CSRF_TRUSTED_ORIGINS = ['http://dartsbuddy.de', 'http://www.dartsbuddy.de']
-CSRF_COOKIE_SECURE = False
-SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = True
 
 # Application definition
 
