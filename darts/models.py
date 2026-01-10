@@ -4,12 +4,8 @@ import uuid
 #from django.db.models import Q
 #from django.utils.translation import gettext_lazy as _
 
-from django.core.cache import cache
-
 from profiles.models import User
 from .choices import *
-from .managers import MatchManager, SetManager, LegManager, ThrowManager
-from .replay import MatchCache
 
 
 class Match(models.Model):
@@ -39,22 +35,6 @@ class Match(models.Model):
         related_name="matches",
     )
 
-    objects = MatchManager()
-
-    def add_set(self):
-        index = Set.objects.filter(match_id=self.id).count()
-        _set = Set(match_id=self.id, index=index)
-        _set.save()
-        for player in self.players.all():
-            _set.add_player(player.id)
-
-        _set.add_leg()
-
-    def add_player(self, player_id):
-        order = MatchUser.objects.filter(match_id=self.id).count()
-        MatchUser(match_id=self.id, player_id=player_id, order=order).save()
-
-
 
 class MatchUser(models.Model):
     pk = models.CompositePrimaryKey("match_id", "player_id")
@@ -82,6 +62,7 @@ class MatchUser(models.Model):
             )
         ]
 
+
 class Set(models.Model):
     id = models.UUIDField(
         primary_key=True,
@@ -101,25 +82,11 @@ class Set(models.Model):
         related_name="sets",
     )
 
-    def add_leg(self):
-        index = Leg.objects.filter(set_id=self.id, match_id=self.match_id).count()
-        leg = Leg(match_id=self.match_id, set_id=self.id, index=index)
-        leg.save()
-        MatchCache.delete(self.match_id)
-        MatchCache.set(self.match_id, leg.get_initial_cache_data())
-        for player in self.players.all():
-            leg.add_player(player.id)
-
-    def add_player(self, player_id):
-        order = SetUser.objects.filter(set_id=self.id).count()
-        SetUser(set_id=self.id, player_id=player_id, order=order).save()
-
-    objects = SetManager()
-
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['match_id', 'index'], name='unique_set_index_per_match')
         ]
+
 
 class SetUser(models.Model):
     pk = models.CompositePrimaryKey("set_id", "player_id")
@@ -147,6 +114,7 @@ class SetUser(models.Model):
             )
         ]
 
+
 class Leg(models.Model):
     id = models.UUIDField(
         primary_key=True,
@@ -173,29 +141,11 @@ class Leg(models.Model):
         related_name="legs",
     )
 
-    objects = LegManager()
-
-    def add_throw(self):
-        pass
-
-    def add_player(self, player_id):
-        order = LegUser.objects.filter(leg_id=self.id).count()
-        LegUser(leg_id=self.id, player_id=player_id, order=order).save()
-
-    def get_initial_cache_data(self):
-        result = dict()
-        #result["match_id"] = self.match_id
-        #result["set_id"] = self.set_id
-        #result["leg_id"] = self.id
-        result["set_index"] = self.set.index
-        result["leg_index"] = self.index
-        result["throws"] = list()
-        return result
-
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['match_id', 'set_id', 'index'], name='unique_leg_index_per_match_and_set')
         ]
+
 
 class LegUser(models.Model):
     pk = models.CompositePrimaryKey("leg_id", "player_id")
@@ -222,6 +172,7 @@ class LegUser(models.Model):
                 name="unique_leg_player"
             )
         ]
+
 
 class Throw(models.Model):
     @classmethod
@@ -278,21 +229,6 @@ class Throw(models.Model):
         models.DO_NOTHING,
         related_name="throws",
     )
-
-    objects = ThrowManager()
-
-    def update_cache(self):
-        cache_data = MatchCache.get(self.match_id)
-        cache_data["throws"].append(self.get_cache_data())
-        MatchCache.set(self.match_id, cache_data)
-
-    def get_cache_data(self):
-        result = dict()
-        #result["id"] = self.id
-        result["index"] = self.index
-        result["score"] = self.score
-        result["player_id"] = str(self.player.id)
-        return result
 
     class Meta:
         constraints = [

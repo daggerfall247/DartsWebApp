@@ -1,5 +1,6 @@
 from django.http import HttpResponse, HttpResponseRedirect
 from django.template import loader
+from django.views.generic import TemplateView, View
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -9,76 +10,64 @@ from profiles.models import User
 from .forms import NewMatchForm
 from .models import Match, Set, Leg, Throw
 from .choices import MatchTypeChoices
+from .cache import MatchCache
+from .services import start_match
 
 
 # Create your views here.
-def index(request):
-    str_var = "Hallo, dies ist ein Text innerhalb einer Variable."
-    template = loader.get_template("darts/index.html")
-    context = {"str_var": str_var}
-    return HttpResponse(template.render(context, request))
 
-def match_new(request):
-    context = dict()
-    if request.method == "POST":
-        match = Match.objects.from_post_request(request)
-        return HttpResponseRedirect(f"/Match/{match.id}")
-    else:
+class IndexView(View):
+    def get(self, request, *args, **kwargs):
+        str_var = "Hallo, dies ist ein Text innerhalb einer Variable."
+        template = loader.get_template("darts/index.html")
+        context = {"str_var": str_var}
+        return HttpResponse(template.render(context, request))
+
+class MatchNewView(View):
+    def get(self, request, *args, **kwargs):
         def get_active_users():
             active_users = User.objects.filter(is_active=True)
             return [(x.id, x.username) for x in active_users]
 
-        form = NewMatchForm()
+        context = dict()
         template = loader.get_template("darts/match_new.html")
-        context["form"] = form
         context["match_types"] = MatchTypeChoices.choices
         context["active_users"] = get_active_users()
         return HttpResponse(template.render(context, request))
 
-def match_play(request, match_id):
-    try:
-        _match = Match.objects.get(id=match_id)
-        _set = Set.objects.filter(match_id=_match.id).order_by("-index").first()
-        if not _set:
-            raise Set.DoesNotExist
-        _leg = Leg.objects.filter(set_id=_set.id).order_by("-index").first()
-        if not _leg:
-            raise Leg.DoesNotExist
-
-    except Match.DoesNotExist:
-        return HttpResponseRedirect("/")
-    except Leg.DoesNotExist:
-        return HttpResponseRedirect("/")
-    except Set.DoesNotExist:
-        return HttpResponseRedirect("/")
-
-    context = dict()
-    if request.method == "POST":
-        throw = Throw.objects.create(
-            match_id=_match.id,
-            set_id=_set.id,
-            leg_id=_leg.id,
-            score=request.POST["score"],
-            player_id=_match.players.first().id,
-            index = Throw.objects.filter(match_id=_match.id, set_id=_set.id, leg_id=_leg.id).count(),
+    def post(self, request, *args, **kwargs):
+        match_id = start_match(
+            request.POST["match_type"],
+            request.POST["num_sets"],
+            request.POST["num_legs"],
+            request.POST.getlist('players')
         )
-        async_to_sync(get_channel_layer().group_send)(f"match_{_match.id}", {"type": "throw_data", "throw_data":throw.get_cache_data()})
+        return HttpResponseRedirect(f"/Match/{match_id}")
 
-    elif request.method == "GET":
-        context["match"] = _match
-        context["set"] = _set
-        context["leg"] = _leg
+class MatchPlayView(View):
+    def get(self, request, match_id, *args, **kwargs):
+        try:
+            _match = Match.objects.get(id=match_id)
 
-    template = loader.get_template("darts/match_play.html")
-    return HttpResponse(template.render(context, request))
+        except Match.DoesNotExist:
+            return HttpResponseRedirect("/")
 
-def match_details(request, match_id):
-    context = dict()
-    try:
-        match = Match.objects.get(id=match_id)
-    except Match.DoesNotExist:
-        return HttpResponseRedirect("/")
+        context = dict()
+        match_handler = MatchCache.get(match_id)
+        context["current_scoreline"] = match_handler.current_scoreline
+        context['usernames'] = match_handler.usernames
+        context["match_id"] = match_id
 
-    context["match"] = match
-    template = loader.get_template("darts/match_details.html")
-    return HttpResponse(template.render(context, request))
+        template = loader.get_template("darts/match_play.html")
+        return HttpResponse(template.render(context, request))
+
+    def post(self, request, match_id, *args, **kwargs):
+        match_handler = MatchCache.get(match_id)
+        if match_handler is None:
+            return HttpResponseRedirect("/")
+        # assuming we need the score, not individual arrow values (TODO)
+        score = int(request.POST["score"])
+        #player_id = request.POST["player_id"]
+        result = match_handler.parse_throw_data(score)
+
+        return HttpResponse("Throw inserted")
