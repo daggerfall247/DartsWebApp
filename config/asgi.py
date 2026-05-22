@@ -16,7 +16,7 @@ from django.core.asgi import get_asgi_application
 
 from darts.routing import websocket_urlpatterns
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', '_darts_web_app.settings')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 
 django_asgi_app = get_asgi_application()
 application = ProtocolTypeRouter({
